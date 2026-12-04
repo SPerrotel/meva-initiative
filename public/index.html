@@ -117,7 +117,8 @@
 
     // --- LOGIQUE CALENDRIER ACCUEIL ---
     const months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-    let displayedMonth = new Date(2026, 10, 1);
+    const now = new Date();
+let displayedMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
     let cachedStores = [];
 

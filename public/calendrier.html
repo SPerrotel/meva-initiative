@@ -100,7 +100,8 @@
     let currentTypeFilter = "all";
     let currentStoreFilter = "all";
     let selectedDate = null;
-    let displayedMonth = new Date(2026, 10, 1);
+    const now = new Date();
+    let displayedMonth = new Date(now.getFullYear(), now.getMonth(), 1);    
 
     const container = document.getElementById("events-list");
     const storeSelect = document.getElementById("store-filter");
