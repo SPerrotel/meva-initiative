@@ -1591,7 +1591,7 @@
 
         let total = 0;
         if (games > 0) {
-          total = 5 + (games * 2) + wins;
+          total = Math.min(20, 5 + (games * 2) + wins);
         }
         displayTotal.textContent = total;
       };
