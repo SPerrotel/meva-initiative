@@ -275,6 +275,22 @@ window.addEventListener("pageshow", event => {
   if (event.persisted) runRefreshCallbacks();
 });
 
+// Copie locale, repli hors ligne. Elle ne doit jamais faire échouer l'appelant : le quota localStorage est limité
+// (surtout sur Safari) et une écriture refusée ferait perdre des données pourtant lues ou enregistrées.
+function writeCache(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (err) {
+    console.warn(`Copie locale "${key}" impossible :`, err);
+  }
+}
+
+// Les images des événements sont enregistrées en data URI dans Firestore : trop lourdes pour la copie locale, qui
+// s'en passe. L'admin ne réécrit l'image d'un événement que lorsqu'un nouveau fichier est choisi.
+function writeEventsCache(list) {
+  writeCache("meva_events", list.map(evt => (evt.imageUrl?.startsWith("data:") ? { ...evt, imageUrl: "" } : evt)));
+}
+
 // Initialise une collection vide avec les données par défaut, sans bloquer l'affichage : les écritures
 // sont réservées aux admins et, hors ligne, elles restent en file d'attente jusqu'au retour du réseau.
 function seedDefaults(collectionName, items) {
@@ -291,7 +307,7 @@ export async function getEvents() {
         id: d.id
       }));
       list.sort((a, b) => (a.order || 9999) - (b.order || 9999));
-      localStorage.setItem("meva_events", JSON.stringify(list));
+      writeEventsCache(list);
       return list;
     }
     return [];
@@ -313,7 +329,7 @@ export async function saveEvent(event) {
   }
   const list = JSON.parse(localStorage.getItem("meva_events") || "[]");
   list.unshift(newEvt);
-  localStorage.setItem("meva_events", JSON.stringify(list));
+  writeEventsCache(list);
   return newEvt;
 }
 
@@ -324,7 +340,7 @@ export async function deleteEvent(id) {
     console.error("Erreur lors de la suppression de l'événement (Firestore):", err);
   }
   const list = JSON.parse(localStorage.getItem("meva_events") || "[]").filter(e => e.id !== id);
-  localStorage.setItem("meva_events", JSON.stringify(list));
+  writeEventsCache(list);
 }
 
 export async function updateEvent(id, updatedData) {
@@ -343,7 +359,7 @@ export function updateLocalEvent(id, updatedData) {
   const idx = list.findIndex(e => e.id === id);
   if (idx !== -1) {
     list[idx] = { ...list[idx], ...updatedData };
-    localStorage.setItem("meva_events", JSON.stringify(list));
+    writeEventsCache(list);
   }
 }
 
@@ -385,7 +401,7 @@ export async function participate(id, user = null) {
   const count = event.count || 0;
   if (count >= (event.capacity || 16)) return false;
   event.count = count + 1;
-  localStorage.setItem("meva_events", JSON.stringify(list));
+  writeEventsCache(list);
   return true;
 }
 
@@ -408,7 +424,7 @@ export async function moveEventOrder(id, direction) {
   } catch (err) {
     console.error("Erreur de réorganisation (Firestore):", err);
   }
-  localStorage.setItem("meva_events", JSON.stringify(list));
+  writeEventsCache(list);
 }
 
 /* ============================================================================
@@ -420,11 +436,11 @@ export async function getNews() {
     const snap = await getServerDocs(collection(db, "news"));
     if (!snap.empty) {
       const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      localStorage.setItem("meva_news", JSON.stringify(list));
+      writeCache("meva_news", list);
       return list;
     }
     seedDefaults("news", DEFAULT_NEWS);
-    localStorage.setItem("meva_news", JSON.stringify(DEFAULT_NEWS));
+    writeCache("meva_news", DEFAULT_NEWS);
     return DEFAULT_NEWS;
   } catch (err) {
     console.warn("Firestore offline news fallback:", err);
@@ -444,7 +460,7 @@ export async function saveNews(newsItem) {
   }
   const list = JSON.parse(localStorage.getItem("meva_news") || "[]");
   list.unshift(newItem);
-  localStorage.setItem("meva_news", JSON.stringify(list));
+  writeCache("meva_news", list);
 }
 
 export async function deleteNews(id) {
@@ -454,7 +470,7 @@ export async function deleteNews(id) {
     console.error("Erreur deleteNews Firestore:", err);
   }
   const list = JSON.parse(localStorage.getItem("meva_news") || "[]").filter(n => n.id !== id);
-  localStorage.setItem("meva_news", JSON.stringify(list));
+  writeCache("meva_news", list);
 }
 
 export async function updateNews(id, updatedData) {
@@ -467,7 +483,7 @@ export async function updateNews(id, updatedData) {
   const idx = list.findIndex(n => n.id === id);
   if (idx !== -1) {
     list[idx] = { ...list[idx], ...updatedData };
-    localStorage.setItem("meva_news", JSON.stringify(list));
+    writeCache("meva_news", list);
   }
 }
 
@@ -481,11 +497,11 @@ export async function getStores() {
     const snap = await getServerDocs(q);
     if (!snap.empty) {
       const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      localStorage.setItem("meva_stores", JSON.stringify(list));
+      writeCache("meva_stores", list);
       return list;
     }
     seedDefaults("stores", DEFAULT_STORES);
-    localStorage.setItem("meva_stores", JSON.stringify(DEFAULT_STORES));
+    writeCache("meva_stores", DEFAULT_STORES);
     return DEFAULT_STORES;
   } catch (err) {
     console.warn("Firestore offline stores fallback:", err);
@@ -505,7 +521,7 @@ export async function saveStore(store) {
   }
   const list = JSON.parse(localStorage.getItem("meva_stores") || "[]");
   list.push(newStore);
-  localStorage.setItem("meva_stores", JSON.stringify(list));
+  writeCache("meva_stores", list);
 }
 
 export async function deleteStore(id) {
@@ -515,7 +531,7 @@ export async function deleteStore(id) {
     console.error("Erreur deleteStore Firestore:", err);
   }
   const list = JSON.parse(localStorage.getItem("meva_stores") || "[]").filter(s => s.id !== id);
-  localStorage.setItem("meva_stores", JSON.stringify(list));
+  writeCache("meva_stores", list);
 }
 
 export async function updateStore(id, updatedData) {
@@ -528,7 +544,7 @@ export async function updateStore(id, updatedData) {
   const idx = list.findIndex(s => s.id === id);
   if (idx !== -1) {
     list[idx] = { ...list[idx], ...updatedData };
-    localStorage.setItem("meva_stores", JSON.stringify(list));
+    writeCache("meva_stores", list);
   }
 }
 
@@ -551,7 +567,7 @@ export async function moveStoreOrder(id, direction) {
   } catch (err) {
     console.error("Erreur moveStoreOrder Firestore:", err);
   }
-  localStorage.setItem("meva_stores", JSON.stringify(list));
+  writeCache("meva_stores", list);
 }
 
 /* ============================================================================
@@ -568,13 +584,13 @@ async function getConfig({ collection: collectionName, id, cacheKey, defaults })
     const snap = await getDoc(ref);
     if (snap.exists()) {
       const data = snap.data();
-      localStorage.setItem(cacheKey, JSON.stringify(data));
+      writeCache(cacheKey, data);
       return data;
     }
     // Document absent : on l'initialise sans bloquer l'affichage (écriture réservée aux admins).
     setDoc(ref, defaults)
       .catch(err => console.warn(`Initialisation de "${collectionName}/${id}" impossible :`, err));
-    localStorage.setItem(cacheKey, JSON.stringify(defaults));
+    writeCache(cacheKey, defaults);
     return defaults;
   } catch (err) {
     console.warn(`Firestore offline ${collectionName} fallback:`, err);
@@ -590,7 +606,7 @@ async function saveConfig(target, config) {
   const current = await getConfig(target);
   const updated = { ...current, ...config };
   await setDoc(doc(db, target.collection, target.id), updated, { merge: true });
-  localStorage.setItem(target.cacheKey, JSON.stringify(updated));
+  writeCache(target.cacheKey, updated);
   return updated;
 }
 
