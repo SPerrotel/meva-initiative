@@ -26,6 +26,11 @@ Conventions for AI coding agents working in this repository (the project itself 
 ## Issues
 
 - **Bugs found**: whenever you find a bug (while bug hunting, reviewing, or in passing), ask the user whether to open an issue for it on the repository. Do not open one without their yes. If they agree, write the issue title and body in French, like PRs.
+- **Labels**: apply every label that fits when creating an issue (`gh issue create --label <label>`, repeatable):
+  - `bug`: something is broken, security flaws included.
+  - `accessibility`: anything that makes the site harder to use for any user, not only people with disabilities (readability, UX, etc.).
+  - `enhancement`: a new feature or an improvement.
+  - `documentation`: improvements or additions to documentation.
 - **Work tracked by an issue**: when starting work on a bug or task that deserves one, open the issue (with the user's yes, as above) before creating the branch, then create the branch linked to it (see Branches). Reference it in the PR description with `Closes #<number>`.
 
 ## Pull requests
