@@ -489,6 +489,7 @@
       getHomeConfig, saveHomeConfig, moveEventOrder, moveStoreOrder, 
       getAssoConfig, saveAssoConfig, updateLocalEvent, getServerDocs 
     } from "../store.js";
+    import { escapeHtml } from "/escape-html.js";
     import { db, auth } from "../firebase-config.js";
     import { 
       collection, getDocs, doc, updateDoc, setDoc, deleteDoc, Timestamp, query, where 
@@ -961,8 +962,8 @@
               return `
                 <div class="flex items-center justify-between py-2 border-b border-meva-border/40 last:border-0 hover:bg-meva-bg/50 px-3 rounded-sm transition-colors">
                   <div class="flex flex-col">
-                    <span class="font-bold text-white text-sm">${pseudo}</span>
-                    <span class="text-[10px] text-meva-textMuted">${email}</span>
+                    <span class="font-bold text-white text-sm">${escapeHtml(pseudo)}</span>
+                    <span class="text-[10px] text-meva-textMuted">${escapeHtml(email)}</span>
                   </div>
                   <div class="flex items-center gap-4">
                     <span class="px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider ${isMem ? 'bg-green-950/40 text-green-400' : 'bg-meva-border text-meva-textMuted'}">
@@ -979,7 +980,7 @@
 
           const optionsHtml = cachedUsers
             .sort((a, b) => (a.pseudo || a.email || "").localeCompare(b.pseudo || b.email || ""))
-            .map(u => `<option value="${u.id}">${u.pseudo || u.displayName || u.email}</option>`)
+            .map(u => `<option value="${u.id}">${escapeHtml(u.pseudo || u.displayName || u.email)}</option>`)
             .join("");
 
           const addPlayerHtml = `
@@ -1328,8 +1329,8 @@
         return `
           <tr class="hover:bg-meva-bg/40">
             <td class="p-3">
-              <div class="font-bold text-white">${u.pseudo || u.displayName || "Sans pseudo"}</div>
-              <div class="text-[11px] text-meva-textMuted">${u.email || u.id}</div>
+              <div class="font-bold text-white">${escapeHtml(u.pseudo || u.displayName || "Sans pseudo")}</div>
+              <div class="text-[11px] text-meva-textMuted">${escapeHtml(u.email || u.id)}</div>
             </td>
             <td class="p-3">
               <span class="px-2 py-0.5 rounded-sm text-[10px] font-semibold ${isMem ? 'bg-green-950/40 text-green-400 border border-green-800/40' : 'bg-meva-border text-meva-textMuted'}">
@@ -1436,8 +1437,8 @@
       tbody.innerHTML = admins.map(a => `
         <tr class="hover:bg-meva-bg/40">
           <td class="p-3">
-            <div class="font-bold text-white">${a.pseudo || a.displayName || "Admin"}</div>
-            <div class="text-[11px] text-meva-textMuted">${a.email || a.id}</div>
+            <div class="font-bold text-white">${escapeHtml(a.pseudo || a.displayName || "Admin")}</div>
+            <div class="text-[11px] text-meva-textMuted">${escapeHtml(a.email || a.id)}</div>
           </td>
           <td class="p-3 text-right">
             ${admins.length > 1 ? `
@@ -1609,7 +1610,7 @@
 
       tr.innerHTML = `
         <td class="p-3 text-white font-bold flex items-center gap-2">
-          <span>${name}</span>
+          <span>${escapeHtml(name)}</span>
           ${isExternal ? '<span class="px-1.5 py-0.5 rounded-sm text-[9px] font-semibold bg-gray-800 text-gray-300 border border-gray-700">Externe</span>' : ''}
         </td>
         <td class="p-3 text-center">
