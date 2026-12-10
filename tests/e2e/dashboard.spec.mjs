@@ -60,3 +60,13 @@ test('an admin can add back a player who unregistered on their own', async ({ pa
   await expect.poll(() => storedPlaces(eventId)).toEqual({ count: 1, participants: [playerId] })
   expect(alerts).toEqual([])
 })
+
+test('the dashboard records when an event ends, for the rules to close registrations', async ({ page, admin }) => {
+  const eventId = await seedEvent(`Tournoi e2e ${randomUUID()}`)
+
+  await page.goto('/admin/dashboard')
+
+  // The day after the event (2099-12-31), at midnight in the admin's time zone.
+  const expected = await page.evaluate(() => new Date(2100, 0, 1).toISOString())
+  await expect.poll(async () => (await readDoc(`events/${eventId}`)).endsAt?.timestampValue).toBe(expected.replace('.000Z', 'Z'))
+})

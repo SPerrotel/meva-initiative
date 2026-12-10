@@ -45,10 +45,16 @@ export function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-// Un tournoi est terminé à partir du lendemain. Sans date lisible, il n'est pas considéré comme passé.
-export function isPastEvent(evt) {
+// Un tournoi est terminé à partir du lendemain (minuit). Le tableau de bord enregistre cet instant dans `endsAt`,
+// que les règles Firestore comparent : elles ne savent pas lire la date saisie.
+export function getEventEnd(evt) {
   const date = getEventDate(evt);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return !!date && date < today;
+  if (!date || Number.isNaN(date.getTime())) return null;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+}
+
+// Sans date lisible, un tournoi n'est pas considéré comme passé.
+export function isPastEvent(evt) {
+  const end = getEventEnd(evt);
+  return !!end && end <= new Date();
 }

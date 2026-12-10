@@ -39,3 +39,14 @@ test('the page of a past tournament does not offer to register', async ({ page }
   await expect(page.getByRole('button', { name: 'Tournoi terminé' })).toBeDisabled()
   await expect(page.locator('#btn-participate')).toHaveCount(0)
 })
+
+test('the profile does not offer to unregister from a past tournament', async ({ page }) => {
+  const uid = await registerUser(page)
+  const eventId = await seedPastEvent(`Tournoi passé e2e ${randomUUID()}`)
+  await seedDoc('registrations', { eventId: { stringValue: eventId }, userId: { stringValue: uid } }, `${eventId}_${uid}`)
+
+  await page.goto('/profil')
+
+  await expect(page.locator('#my-tournaments-list')).toContainText('Terminé')
+  await expect(page.locator('.btn-cancel-reg')).toHaveCount(0)
+})
