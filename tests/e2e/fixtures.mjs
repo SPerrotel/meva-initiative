@@ -19,6 +19,11 @@ const isTransportNoise = (message) => {
 }
 const isFirestoreAbortedRequest = (error) =>
   error.message.includes('access control checks') && isFirestoreChannelUrl(error.message)
+// The Realtime Database starts on long-polling, then upgrades to a WebSocket and removes the long-poll iframe,
+// whose `unload` handler sends a synchronous "disconnect" ping. WebKit sometimes refuses it and reports a page
+// error, split by Playwright at the URL's colon. Nothing is lost: the WebSocket already carries the connection.
+const isDatabaseDisconnectPing = (error) =>
+  error.name === 'XMLHttpRequest cannot load http' && /^\/[^/]+\/\.lp\?disconn=t&id=\w+&pw=\w+\.$/.test(error.message)
 
 export const test = base.extend({
   // Console errors a test expects on purpose (e.g. a rejected sign-in): `allowedConsoleErrors.push(/identitytoolkit/)`.
@@ -29,7 +34,7 @@ export const test = base.extend({
   page: async ({ page, allowedConsoleErrors }, use) => {
     const errors = []
     page.on('pageerror', (error) => {
-      if (!isFirestoreAbortedRequest(error)) errors.push(`pageerror: ${error.message}`)
+      if (!isFirestoreAbortedRequest(error) && !isDatabaseDisconnectPing(error)) errors.push(`pageerror: ${error.message}`)
     })
     page.on('console', (message) => {
       if (message.type() !== 'error' || isTransportNoise(message)) return
