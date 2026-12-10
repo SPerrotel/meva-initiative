@@ -90,6 +90,7 @@
 
   <script type="module">
     import { getEvents, getServerDocs, getStores, refreshOnReconnect } from "./store.js";
+    import { dateKey, getEventDate, isPastEvent } from "./event-date.js";
     import { db, auth } from "./firebase-config.js";
     import { collection, query, where, getDocs } from "/vendor/firebase/firebase-firestore.js";
     import { onAuthStateChanged } from "/vendor/firebase/firebase-auth.js";
@@ -113,53 +114,6 @@
       "janvier", "février", "mars", "avril", "mai", "juin",
       "juillet", "août", "septembre", "octobre", "novembre", "décembre"
     ];
-
-    // Parser universel des dates
-    function getEventDate(evt) {
-      const value = evt.startDate || evt.date;
-      if (!value) return null;
-
-      if (typeof value.toDate === "function") return value.toDate();
-      if (value instanceof Date) return value;
-
-      if (typeof value === "string") {
-        const iso = value.match(/(\d{4})-(\d{2})-(\d{2})/);
-        if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
-
-        const french = value.toLowerCase().match(/(\d{1,2})\s+([a-zéûôîàù]+)\.?\s+(\d{4})/i);
-        if (french) {
-          const monthIndex = {
-            janv: 0, jan: 0, janvier: 0,
-            fevr: 1, fev: 1, févr: 1, fév: 1, février: 1, fevrier: 1,
-            mars: 2, mar: 2,
-            avril: 3, avr: 3,
-            mai: 4,
-            juin: 5, jui: 5,
-            juil: 6, juillet: 6,
-            aout: 7, août: 7, aou: 7,
-            sept: 8, sep: 8, septembre: 8,
-            oct: 9, octobre: 9,
-            nov: 10, novembre: 10,
-            dec: 11, déc: 11, decembre: 11, décembre: 11
-          }[french[2].replace(".", "")];
-
-          if (monthIndex !== undefined) {
-            return new Date(Number(french[3]), monthIndex, Number(french[1]));
-          }
-        }
-
-        const parsed = new Date(value);
-        return Number.isNaN(parsed.getTime()) ? null : parsed;
-      }
-
-      if (typeof value === "number") return new Date(value);
-      return null;
-    }
-
-    function dateKey(date) {
-      if (!date || Number.isNaN(date.getTime())) return null;
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    }
 
     function parseDateBadge(date) {
       if (!date) return { dayName: "EVT", dayNum: "--", monthName: "MEVA" };
@@ -274,16 +228,12 @@
       });
 
       const filtered = sortedEvents.filter(evt => {
-    const evtDate = getEventDate(evt);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0); // On remet aujourd'hui à minuit pile
+        // La liste montre les tournois à venir ; un jour choisi dans le calendrier montre aussi les tournois passés
+        if (!selectedDate && isPastEvent(evt)) return false;
 
-    // Si l'événement est avant aujourd'hui, on le zappe direct
-    if (evtDate && evtDate < today) return false;
-
-    const typeMatch =
-      currentTypeFilter === "all" ? true :
-      currentTypeFilter === "private" ? !!evt.isPrivate : !evt.isPrivate;
+        const typeMatch =
+          currentTypeFilter === "all" ? true :
+          currentTypeFilter === "private" ? !!evt.isPrivate : !evt.isPrivate;
 
         const storeMatch =
           currentStoreFilter === "all" ? true :
@@ -345,6 +295,7 @@
                 <div class="space-y-1">
                   <div class="flex items-center gap-2">
                     ${tagBadge}
+                    ${isPastEvent(evt) ? `<span class="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-meva-border text-white">Terminé</span>` : ""}
                     <span class="text-xs text-meva-textMuted">• ${evt.format || "Premier"}</span>
                   </div>
 

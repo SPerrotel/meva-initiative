@@ -19,6 +19,13 @@ service cloud.firestore {
       );
     }
 
+    // Un tournoi accepte les inscriptions tant que son `endsAt` (écrit par le tableau de bord) n'est pas passé.
+    // Sans `endsAt` (date illisible) ou si le tournoi a été supprimé, rien n'est bloqué.
+    function isEventOpen(eventId) {
+      let event = /databases/$(database)/documents/events/$(eventId);
+      return !exists(event) || get(event).data.get('endsAt', null) == null || request.time < get(event).data.endsAt;
+    }
+
     // 1. Profils utilisateurs
     match /users/{userId} {
       // Lecture autorisée pour afficher les pseudos dans la liste des participants
@@ -83,10 +90,14 @@ service cloud.firestore {
       allow read: if true;
       // Un utilisateur ne crée / modifie que ses propres inscriptions : le userId existant ET le nouveau
       // doivent être le sien (sinon il pourrait écraser l'inscription d'un autre en réécrivant userId).
-      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.userId == request.auth.uid);
+      // Une fois le tournoi terminé, seul un admin peut toucher à ses inscriptions (elles en sont l'historique).
+      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.userId == request.auth.uid &&
+        isEventOpen(request.resource.data.eventId));
       allow update: if isAdmin() || (isAuthenticated() &&
-        resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
-      allow delete: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+        resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid &&
+        isEventOpen(resource.data.eventId) && isEventOpen(request.resource.data.eventId));
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid &&
+        isEventOpen(resource.data.eventId));
     }
   }
 }

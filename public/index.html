@@ -114,6 +114,7 @@
 
   <script type="module">
     import { getEvents, getHomeConfig, getNews, getStores, refreshOnReconnect } from "./store.js";
+    import { dateKey, getEventDate, isPastEvent } from "./event-date.js";
 
     // --- LOGIQUE CALENDRIER ACCUEIL ---
     const months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -135,38 +136,6 @@ let displayedMonth = new Date(now.getFullYear(), now.getMonth(), 1);
       if (loc.includes("mondes") || loc.includes("fantastiques")) return "#EF4444";
       
       return "#8B5CF6";
-    }
-
-    function getEventDate(evt) {
-      const value = evt.startDate || evt.date;
-      if (!value) return null;
-      if (typeof value.toDate === "function") return value.toDate();
-      if (value instanceof Date) return value;
-      if (typeof value === "string") {
-        const iso = value.match(/(\d{4})-(\d{2})-(\d{2})/);
-        if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
-        const french = value.toLowerCase().match(/(\d{1,2})\s+([a-zéûôîàù]+)\.?\s+(\d{4})/i);
-        if (french) {
-          const monthIndex = {
-            janv: 0, jan: 0, janvier: 0,
-            fevr: 1, fev: 1, févr: 1, fév: 1, février: 1, fevrier: 1,
-            mars: 2, mar: 2, avril: 3, avr: 3, mai: 4,
-            juin: 5, jui: 5, juil: 6, juillet: 6,
-            aout: 7, août: 7, aou: 7, sept: 8, sep: 8, septembre: 8,
-            oct: 9, octobre: 9, nov: 10, novembre: 10,
-            dec: 11, déc: 11, decembre: 11, décembre: 11
-          }[french[2].replace(".", "")];
-          if (monthIndex !== undefined) return new Date(Number(french[3]), monthIndex, Number(french[1]));
-        }
-        const parsed = new Date(value);
-        return Number.isNaN(parsed.getTime()) ? null : parsed;
-      }
-      return null;
-    }
-
-    function dateKey(date) {
-      if (!date || Number.isNaN(date.getTime())) return null;
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     }
 
     function renderHomeCalendar(events) {
@@ -239,7 +208,7 @@ let displayedMonth = new Date(now.getFullYear(), now.getMonth(), 1);
         btn.onclick = () => {
           const clickedDate = btn.dataset.date;
           const filtered = events.filter(e => dateKey(getEventDate(e)) === clickedDate);
-          renderEventsGrid(filtered, true); 
+          renderEventsGrid(filtered, true, true);
 
           const gridTarget = document.getElementById('events-grid');
             if (gridTarget) {
@@ -328,14 +297,12 @@ let displayedMonth = new Date(now.getFullYear(), now.getMonth(), 1);
       // --- TOURNOIS ---
       const evContainer = document.getElementById("events-grid");
       
-      window.renderEventsGrid = function(list, isFiltered = false) {
-        
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+      window.renderEventsGrid = function(list, isFiltered = false, includePast = false) {
 
+        // Seul un jour choisi dans le calendrier montre les tournois passés
         let upcomingEvents = (list || []).filter(evt => {
           const d = getEventDate(evt);
-          return d && d >= today; 
+          return d && (includePast || !isPastEvent(evt));
         });
 
         upcomingEvents.sort((a, b) => getEventDate(a) - getEventDate(b));
@@ -361,6 +328,7 @@ let displayedMonth = new Date(now.getFullYear(), now.getMonth(), 1);
               <div class="h-36 bg-cover bg-center border-b border-meva-border" style="background-image: linear-gradient(to bottom, rgba(15,17,23,0.1), rgba(15,17,23,0.95)), url('${bgImg}');">
                  <div class="p-4 flex justify-between items-start">
                    <span class="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-black/60 text-white backdrop-blur-md">${evt.format}</span>
+                   ${isPastEvent(evt) ? `<span class="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-meva-border text-white">Terminé</span>` : ""}
                  </div>
               </div>
               <div class="p-6 space-y-4">

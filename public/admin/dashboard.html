@@ -489,6 +489,7 @@
       getHomeConfig, saveHomeConfig, moveEventOrder, moveStoreOrder, 
       getAssoConfig, saveAssoConfig, updateLocalEvent, getServerDocs 
     } from "../store.js";
+    import { getEventEnd } from "../event-date.js";
     import { db, auth } from "../firebase-config.js";
     import { 
       collection, getDocs, doc, updateDoc, setDoc, deleteDoc, Timestamp, query, where 
@@ -775,6 +776,15 @@
         } else if (typeof e.count === "number" && e.count < 0) {
           e.count = 0; 
           updateEvent(e.id, { count: 0 });
+        }
+      }
+
+      // `endsAt`, lu par les règles pour fermer les inscriptions, suit la date saisie (tournois créés, modifiés
+      // ou antérieurs à ce champ).
+      for (const e of eventsList) {
+        const end = getEventEnd(e);
+        if ((e.endsAt?.seconds ?? null) !== (end ? end.getTime() / 1000 : null)) {
+          updateEvent(e.id, { endsAt: end });
         }
       }
 

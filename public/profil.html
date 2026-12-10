@@ -93,6 +93,7 @@
   <script type="module">
     import { db, auth } from "./firebase-config.js";
     import { updateLocalEvent } from "./store.js";
+    import { isPastEvent } from "./event-date.js";
     import { onAuthStateChanged, signOut } from "/vendor/firebase/firebase-auth.js";
     import { 
       doc, getDoc, updateDoc, collection, query, where, getDocs, deleteDoc, increment 
@@ -173,9 +174,11 @@
               <button onclick="localStorage.setItem('meva_current_event', '${item.eventId}'); window.location.href='./evenement.html';" class="px-3 py-1.5 bg-meva-bg hover:bg-meva-border border border-meva-border text-white font-semibold rounded-lg transition-colors">
                 Voir fiche
               </button>
-              <button data-regid="${item.regId}" data-eventid="${item.eventId}" class="btn-cancel-reg px-3 py-1.5 bg-red-950/20 hover:bg-red-950/40 border border-red-900/30 text-red-400 font-semibold rounded-lg transition-colors">
+              ${isPastEvent(item.eventData)
+                ? `<span class="px-3 py-1.5 bg-meva-border text-white font-semibold rounded-lg">Terminé</span>`
+                : `<button data-regid="${item.regId}" data-eventid="${item.eventId}" class="btn-cancel-reg px-3 py-1.5 bg-red-950/20 hover:bg-red-950/40 border border-red-900/30 text-red-400 font-semibold rounded-lg transition-colors">
                 Se désinscrire
-              </button>
+              </button>`}
             </div>
           </div>
         `).join("");

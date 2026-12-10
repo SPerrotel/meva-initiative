@@ -242,6 +242,51 @@ describe("registrations", () => {
     });
   });
 
+  describe("tournament over", () => {
+    beforeEach(async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore();
+        await Promise.all([
+          db.doc("events/past").set({ title: "Past", endsAt: new Date("2001-03-16") }),
+          db.doc("events/upcoming").set({ title: "Upcoming", endsAt: new Date("2099-12-31") }),
+          db.doc("events/undated").set({ title: "Undated", endsAt: null }),
+          db.doc("registrations/old").set({ userId: "user1", eventId: "past" }),
+        ]);
+      });
+    });
+
+    const register = (db, eventId) => db.doc("registrations/r2").set({ userId: "user2", eventId });
+
+    test("a user cannot register once the tournament is over", async () => {
+      await assertFails(register(asUser("user2"), "past"));
+    });
+
+    test("a user can register to an upcoming or undated tournament", async () => {
+      await assertSucceeds(register(asUser("user2"), "upcoming"));
+      await assertSucceeds(asUser("user2").doc("registrations/r3").set({ userId: "user2", eventId: "undated" }));
+    });
+
+    test("the owner cannot change nor cancel a registration to a past tournament", async () => {
+      await assertFails(asVisitor().doc("registrations/old").update({ seats: 3 }));
+      await assertFails(asVisitor().doc("registrations/old").delete());
+    });
+
+    test("a registration cannot be moved to or from a past tournament", async () => {
+      await assertFails(asVisitor().doc("registrations/r1").update({ eventId: "past" }));
+      await assertFails(asVisitor().doc("registrations/old").update({ eventId: "upcoming" }));
+    });
+
+    test("the owner can cancel a registration to a deleted tournament", async () => {
+      await testEnv.withSecurityRulesDisabled((context) => context.firestore().doc("events/past").delete());
+      await assertSucceeds(asVisitor().doc("registrations/old").delete());
+    });
+
+    test("an admin can still manage registrations of a past tournament", async () => {
+      await assertSucceeds(register(asAdmin(), "past"));
+      await assertSucceeds(asAdmin().doc("registrations/old").delete());
+    });
+  });
+
   describe("delete", () => {
     test("the owner can cancel their registration", async () => {
       await assertSucceeds(asVisitor().doc("registrations/r1").delete());
