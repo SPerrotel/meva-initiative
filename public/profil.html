@@ -91,8 +91,9 @@
   </main>
 
   <script type="module">
-    import { db, auth } from "./firebase-config.js";
+    import { db, auth, rtdb } from "./firebase-config.js";
     import { updateLocalEvent } from "./store.js";
+    import { ref, set, serverTimestamp } from "/vendor/firebase/firebase-database.js";
     import { onAuthStateChanged, signOut } from "/vendor/firebase/firebase-auth.js";
     import { 
       doc, getDoc, updateDoc, collection, query, where, getDocs, deleteDoc, increment 
@@ -287,6 +288,14 @@
           localStorage.removeItem("meva_auth_state");
           localStorage.removeItem("meva_is_member");
           localStorage.removeItem("meva_is_admin");
+          // Hors ligne avant de perdre le droit d'écrire. Sans réponse (réseau coupé), on n'attend pas plus de 2 s.
+          if (auth.currentUser) {
+            await Promise.race([
+              set(ref(rtdb, `/status/${auth.currentUser.uid}`), { online: false, lastSeen: serverTimestamp() })
+                .catch((err) => console.warn("Statut de présence non mis à jour :", err)),
+              new Promise((resolve) => setTimeout(resolve, 2000)),
+            ]);
+          }
           await signOut(auth);
           window.location.href = "./index.html";
         } catch (err) {

@@ -155,6 +155,11 @@ function injectPresenceWidget() {
   });
 }
 
+// Un onglet connecté rafraîchit son statut à cette cadence. Au-delà du délai de péremption, un statut resté à
+// `online: true` (écriture de déconnexion jamais passée) n'est plus compté.
+const PRESENCE_HEARTBEAT_MS = 5 * 60 * 1000;
+const PRESENCE_STALE_MS = 3 * PRESENCE_HEARTBEAT_MS;
+
 // 3. Synchronisation Firebase (Auth + Présence Realtime Database)
 async function initAuthAndPresence() {
   injectPresenceWidget();
@@ -175,12 +180,16 @@ async function initAuthAndPresence() {
     // Écoute de l'ensemble des connectés (pour mettre à jour la pastille)
     if (rtdb) {
       const statusRef = ref(rtdb, "/status");
-      onValue(statusRef, (snapshot) => {
-        const data = snapshot.val() || {};
+      let data = {};
+      let serverTimeOffset = 0;
+
+      const renderPresence = () => {
         const onlineUsers = [];
+        // Heure du serveur : l'horloge de l'appareil peut être fausse.
+        const oldestAccepted = Date.now() + serverTimeOffset - PRESENCE_STALE_MS;
 
         Object.keys(data).forEach((uid) => {
-          if (data[uid] && data[uid].online === true) {
+          if (data[uid] && data[uid].online === true && data[uid].lastSeen >= oldestAccepted) {
             onlineUsers.push(data[uid].pseudo || "Joueur");
           }
         });
@@ -205,8 +214,21 @@ async function initAuthAndPresence() {
             `).join("");
           }
         }
+      };
+
+      onValue(ref(rtdb, ".info/serverTimeOffset"), (snapshot) => {
+        serverTimeOffset = snapshot.val() || 0;
+        renderPresence();
       });
+      onValue(statusRef, (snapshot) => {
+        data = snapshot.val() || {};
+        renderPresence();
+      });
+      // Un statut périme sans que la base n'émette d'événement.
+      setInterval(renderPresence, PRESENCE_HEARTBEAT_MS);
     }
+
+    let stopPresence = () => {};
 
     onAuthStateChanged(auth, async (user) => {
       if (user) {
@@ -247,22 +269,34 @@ async function initAuthAndPresence() {
           const myStatusRef = ref(rtdb, `/status/${user.uid}`);
           const connectedRef = ref(rtdb, ".info/connected");
 
-          onValue(connectedRef, (snapConnected) => {
-            if (snapConnected.val() === true) {
+          const publishOnline = () => set(myStatusRef, {
+            online: true,
+            pseudo: userPseudo,
+            lastSeen: serverTimestamp()
+          });
+          let connected = false;
+
+          stopPresence();
+          const unsubscribe = onValue(connectedRef, (snapConnected) => {
+            connected = snapConnected.val() === true;
+            if (connected) {
               onDisconnect(myStatusRef).set({
                 online: false,
                 lastSeen: serverTimestamp()
-              }).then(() => {
-                set(myStatusRef, {
-                  online: true,
-                  pseudo: userPseudo,
-                  lastSeen: serverTimestamp()
-                });
-              });
+              }).then(publishOnline);
             }
           });
+          const heartbeat = setInterval(() => {
+            if (connected) publishOnline();
+          }, PRESENCE_HEARTBEAT_MS);
+
+          stopPresence = () => {
+            unsubscribe();
+            clearInterval(heartbeat);
+          };
         }
       } else {
+        stopPresence();
         localStorage.removeItem("meva_auth_state");
         localStorage.removeItem("meva_is_member");
         localStorage.removeItem("meva_is_admin");
