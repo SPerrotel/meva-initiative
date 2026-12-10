@@ -108,6 +108,7 @@
   </footer>
 
   <script type="module">
+    import { escapeHtml } from "/escape-html.js";
     import { db } from "/firebase-config.js";
     import { collection, getDocs } from "/vendor/firebase/firebase-firestore.js";
 
@@ -230,7 +231,7 @@
         return `
           <div class="flex flex-col items-center rounded-t-2xl p-3 sm:p-5 justify-end relative transition-all duration-300 ${height} ${boxStyle}">
             <div class="absolute rounded-full flex items-center justify-center shadow-md ${medalCircle}">${medalEmoji}</div>
-            <span class="font-extrabold text-white text-xs sm:text-base truncate w-full text-center">${player.name}</span>
+            <span class="font-extrabold text-white text-xs sm:text-base truncate w-full text-center">${escapeHtml(player.name)}</span>
             <span class="font-black mt-0.5 ${ptsColor}">${player.officialPoints} pts</span>
             <span class="text-[10px] mt-1 font-semibold ${semColor}">${player.weeksPlayedCount} sem.</span>
           </div>
@@ -282,7 +283,7 @@
             <td class="p-3 text-center align-middle font-extrabold ${isTop ? 'text-meva-accent text-sm' : 'text-meva-textMuted'}">${rank}</td>
             <td class="p-3 align-middle">
               <div class="flex flex-col justify-center">
-                <span class="font-bold text-white leading-tight">${player.name}</span>
+                <span class="font-bold text-white leading-tight">${escapeHtml(player.name)}</span>
                 <span class="text-[10px] text-meva-textMuted flex items-center gap-1 mt-0.5">Détails <span class="text-[8px]">▼</span></span>
               </div>
             </td>
@@ -297,7 +298,7 @@
           <tr id="${safeId}" class="hidden bg-[#12141D]">
             <td colspan="5" class="p-4">
               <div class="max-w-xl mx-auto">
-                <p class="text-xs font-bold text-white mb-2">Découpage des scores de ${player.name} :</p>
+                <p class="text-xs font-bold text-white mb-2">Découpage des scores de ${escapeHtml(player.name)} :</p>
                 ${detailsRows}
               </div>
             </td>

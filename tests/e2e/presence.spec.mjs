@@ -49,3 +49,13 @@ test('signing out sets the presence status offline', async ({ page }) => {
 
   await expect.poll(async () => (await statusRequest(uid)).online).toBe(false)
 })
+
+test('the badge shows a pseudo containing markup as text', async ({ page }) => {
+  const pseudo = `<b data-injected>${randomUUID().slice(0, 6)}</b>`
+  await seedStatus(pseudo, Date.now())
+
+  await page.goto('/')
+
+  await expect(page.locator('#presence-user-list')).toContainText(pseudo)
+  await expect(page.locator('#presence-user-list [data-injected]')).toHaveCount(0)
+})

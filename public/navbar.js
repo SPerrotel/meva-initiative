@@ -166,6 +166,8 @@ async function initAuthAndPresence() {
 
   try {
     const { db, auth, rtdb } = await import("/firebase-config.js");
+    // Import dynamique : certaines pages chargent ce fichier comme script classique.
+    const { escapeHtml } = await import("/escape-html.js");
     const { onAuthStateChanged } = await import("/vendor/firebase/firebase-auth.js");
     const { doc, getDoc } = await import("/vendor/firebase/firebase-firestore.js");
     const { ref, onValue, set, onDisconnect, serverTimestamp } = await import("/vendor/firebase/firebase-database.js");
@@ -209,7 +211,7 @@ async function initAuthAndPresence() {
             userList.innerHTML = onlineUsers.map((pseudo) => `
               <li class="text-[11px] text-white py-1 flex items-center gap-2">
                 <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
-                <span class="truncate">${pseudo}</span>
+                <span class="truncate">${escapeHtml(pseudo)}</span>
               </li>
             `).join("");
           }
